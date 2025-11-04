@@ -1,0 +1,97 @@
+﻿using Entity.Domain.Interfaces;
+using Entity.Domain.Models.Auth;
+using Entity.Domain.Models.Hoteleria;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.Extensions.Configuration;
+using System.Reflection;
+
+namespace Entity.Infrastructure.Contexts
+{
+    public class PostgresDbContext : DbContext
+    {
+        protected readonly IConfiguration _configuration;
+        private readonly IAuditService _auditService;
+        private readonly IHttpContextAccessor _http;
+
+        public PostgresDbContext(
+             DbContextOptions<PostgresDbContext> options,
+             IConfiguration configuration,
+             IAuditService auditService,
+             IHttpContextAccessor httpContextAccessor
+         ) : base(options)
+        {
+            _configuration = configuration;
+            _auditService = auditService;
+            _http = httpContextAccessor;
+        }
+
+        public PostgresDbContext(DbContextOptions<PostgresDbContext> options) : base(options){}
+        ///<summary>
+        ///Implementación DBSet
+        ///</summary>
+
+        //public DbSet<User> Users { get; set; }
+        //public DbSet<Person> Persons { get; set; }
+        //public DbSet<Rol> Rols { get; set; }
+        //public DbSet<RolUser> RolUsers { get; set; }
+        public DbSet<RefreshToken> RefreshTokens { get; set; }
+
+
+        //public DbSet<Form> Forms { get; set; }
+        //public DbSet<Domain.Models.Implements.Module> Modules { get; set; }
+        //public DbSet<Permission> Permissions { get; set; }
+        //public DbSet<RolFormPermission> RolFormPermissions { get; set; }
+        //public DbSet<FormModule> FormModules { get; set; }
+        //public DbSet<TouristicAttraction> TouristicAttraction { get; set; }
+
+        public DbSet<Persona> Personas { get; set; }
+        public DbSet<Usuario> Usuarios { get; set; }
+        public DbSet<Domain.Models.Hoteleria.Rol> Roles { get; set; }
+        public DbSet<UsuarioRol> UsuarioRoles { get; set; }
+        public DbSet<Cliente> Clientes { get; set; }
+        public DbSet<Empleado> Empleados { get; set; }
+
+        // ===== Hotel =====
+        public DbSet<Hotel> Hoteles { get; set; }
+        public DbSet<Habitacion> Habitaciones { get; set; }
+        public DbSet<Reserva> Reservas { get; set; }
+        public DbSet<Servicio> Servicios { get; set; }
+        public DbSet<HabitacionReserva> HabitacionesReservas { get; set; }
+        public DbSet<ReservaServicio> ReservasServicios { get; set; }
+
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            //modelBuilder.Entity<User>()
+            //    .HasOne(u => u.Person)
+            //    .WithOne(p => p.User)
+            //    .HasForeignKey<User>(u => u.PersonId)
+            //    .OnDelete(DeleteBehavior.Cascade); // o Restrict, según lo que desees
+
+
+
+            base.OnModelCreating(modelBuilder);
+            modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+        }
+
+        public override int SaveChanges()
+        {
+            // 1. Detecta cambios
+            ChangeTracker.DetectChanges();
+            // 2. Captura auditoría
+            _auditService.CaptureAsync(ChangeTracker).GetAwaiter().GetResult();
+            // 3. Persiste todo
+            return base.SaveChanges();
+        }
+
+        public override async Task<int> SaveChangesAsync(
+            bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            ChangeTracker.DetectChanges();
+            await _auditService.CaptureAsync(ChangeTracker, cancellationToken);
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+    }
+}
